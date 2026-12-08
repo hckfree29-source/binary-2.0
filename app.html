@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GHOST TEAM</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1024"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>html,body{margin:0;height:100%;background:#0b1024;font-family:sans-serif}body{display:flex;flex-direction:column}iframe{flex:1;border:0;width:100%}
+#bar{display:none;padding:10px;gap:10px;align-items:center;justify-content:center;color:#fff;font-size:14px}button{padding:8px 18px;border:0;border-radius:10px;background:#2ee6a8;font-weight:700}</style></head>
+<body><div id="bar"><span id="tx">ফোনে অ্যাপটি ইনস্টল করুন</span><button id="in">Install</button><button id="no">✕</button></div>
+<iframe id="f" allow="clipboard-write; vibrate; web-share"></iframe>
+<script>
+const APP_URL='https://script.google.com/macros/s/AKfycbylmnqGyy1KUYM_TwKnbn1DJVOHT3MRSRl8ugATSVg5OgRpwWteYCIKpSrDth70SSndMA/exec';  /* apnar /exec link ekhane bosan */
+const $=x=>document.getElementById(x);
+const load=()=>{$('f').src=APP_URL+'?v='+Date.now();};
+if(APP_URL)load();else document.body.textContent='APP_URL বসানো হয়নি';
+let away=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(APP_URL&&away&&Date.now()-away>60000){away=0;load();}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let ask;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('bar').style.display='flex';});
+if(!installed&&/iphone|ipad/i.test(navigator.userAgent)){$('bar').style.display='flex';$('in').hidden=true;$('tx').textContent='Safari-তে Share → Add to Home Screen চাপুন';}
+$('in').onclick=()=>{ask.prompt();$('bar').style.display='none';};
+$('no').onclick=()=>$('bar').style.display='none';
+addEventListener('appinstalled',()=>$('bar').style.display='none');
+</script></body></html>
