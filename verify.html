@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Face verification</title>
+<style>body{margin:0;padding:16px;background:#0b1024;color:#eef;font-family:sans-serif;text-align:center}main{max-width:420px;margin:auto}
+video{width:100%;aspect-ratio:3/4;object-fit:cover;transform:scaleX(-1);border-radius:50%;border:4px solid #2ee6a8}button{padding:12px 24px;border:0;border-radius:12px;background:#2ee6a8;font-weight:700}h2{min-height:60px}</style></head>
+<body><main><video id="v" autoplay muted playsinline></video><h2 id="m">LIVE VERIFICATION</h2>
+<p>THIS VERIFICATION FOR SECURITY PURPOSE WE NEVER SAVED YOUR DATA</p><button id="b">I AM AGREE CLICK NOW</button></main>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js"></script>
+<script>
+const q=new URLSearchParams(location.hash.slice(1)),app=q.get('app')||'',ticket=q.get('t'),$=x=>document.getElementById(x);
+const MODEL='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model';
+const say=t=>$('m').textContent=t,wait=ms=>new Promise(r=>setTimeout(r,ms));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const eye=(p,i)=>(dist(p[i+1],p[i+5])+dist(p[i+2],p[i+4]))/(2*dist(p[i],p[i+3]));
+async function read(){
+  const f=await faceapi.detectAllFaces($('v'),new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks(true);
+  if(f.length!==1)return null;
+  const p=f[0].landmarks.positions,y=(p[36].y+p[45].y)/2;
+  return {ear:(eye(p,36)+eye(p,42))/2,yaw:(p[30].x-p[36].x)/(p[45].x-p[36].x),pitch:(p[30].y-y)/(p[8].y-y)};
+}
+async function until(text,test){
+  say(text);const end=Date.now()+20000;
+  while(Date.now()<end){const r=await read();if(r&&test(r))return r;await wait(60);}
+  throw new Error('সময় শেষ');
+}
+const front=r=>r.yaw>0.4&&r.yaw<0.6;
+$('b').onclick=async()=>{
+  if(!ticket||!app.startsWith('https://script.google.com/macros/s/AKfycbycfF0bJDdNw0D_Kk-kn54kIIIXX4qVWZX9ojNxZnmnnMXJEuJvZPdT2ceF2CEU2vcVCw/exec'))return say('অ্যাপ থেকে লিংকটা আবার খুলুন');
+  $('b').hidden=true;
+  try{
+    say('লোড হচ্ছে...');
+    $('v').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+    await Promise.all(['tinyFaceDetector','faceLandmark68TinyNet','ageGenderNet'].map(n=>faceapi.nets[n].loadFromUri(MODEL)));
+    const base=await until('সোজা তাকান',front);
+    const steps=[
+      ['blink','চোখ টিপটিপ করুন'],['left','মাথা বামে ঘোরান'],['right','মাথা ডানে ঘোরান'],['up','মাথা উপরে তুলুন']
+    ].sort(()=>Math.random()-0.5);
+    for(const [k,text] of steps){
+      await until('সোজা তাকান',front);
+      if(k==='blink'){await until(text,r=>front(r)&&r.ear<base.ear*0.75);await until(text,r=>r.ear>base.ear*0.88);}
+      else await until(text,r=>k==='left'?r.yaw>0.68:k==='right'?r.yaw<0.32:r.pitch<base.pitch-0.09);
+    }
+    await until('সোজা তাকান',front);await wait(300);
+    const v=$('v'),c=document.createElement('canvas'),k=480/Math.max(v.videoWidth,v.videoHeight);
+    c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    const g=await faceapi.detectSingleFace(c,new faceapi.TinyFaceDetectorOptions()).withAgeAndGender();
+    if(!g)throw new Error('মুখ পাওয়া যায়নি');
+    say('পাঠানো হচ্ছে...');
+    await fetch(app,{method:'POST',mode:'no-cors',body:JSON.stringify({ticket,consent:true,img:c.toDataURL('image/jpeg',0.8),gender:g.gender,estimate:g.gender})});
+    v.srcObject.getTracks().forEach(t=>t.stop());
+    say('শেষ। অ্যাপে ফিরে "শেষ করেছি" চাপুন।');
+  }catch(e){say('হয়নি: '+e.message);$('b').hidden=false;$('b').textContent='আবার চেষ্টা করুন';}
+};
+</script></body></html>
